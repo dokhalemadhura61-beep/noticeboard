@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Digital Notice Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#e6d9ff,#c6a8ff);
+}
+.container{
+  max-width:460px;
+  width:92%;
+  margin:20px auto;
+  background:#f9f6ff;
+  border-radius:15px;
+  box-shadow:0 0 18px rgba(0,0,0,0.3);
+  padding:18px;
+}
+h1,h2,h3{
+  text-align:center;
+  color:#6a0dad;
+}
+input,select,textarea,button{
+  width:100%;
+  padding:10px;
+  margin:7px 0;
+  border-radius:8px;
+  border:1px solid #aaa;
+  font-size:15px;
+}
+textarea{resize:none;}
+button{
+  background:#7b2cff;
+  color:white;
+  border:none;
+  cursor:pointer;
+  font-weight:bold;
+}
+button:hover{background:#5a1cb8;}
+.notice{
+  background:#efe6ff;
+  padding:10px;
+  margin:10px 0;
+  border-left:5px solid #7b2cff;
+  border-radius:8px;
+}
+.adminBox{
+  background:#e9ddff;
+  padding:10px;
+  border-radius:10px;
+}
+.userRow{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:5px;
+}
+.userDel{
+  background:#ff4d4d;
+  padding:4px 8px;
+  font-size:12px;
+}
+.hide{display:none;}
+.small{font-size:13px;}
+
+@media(max-width:480px){
+  h1{font-size:22px;}
+  h2{font-size:20px;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="container" id="loginBox">
+<h1>📢 Digital Notice Board</h1>
+
+<select id="loginType">
+<option value="">Select User Type</option>
+<option>Admin</option>
+<option>Faculty</option>
+<option>Student</option>
+</select>
+
+<input type="email" id="loginEmail" placeholder="College Email">
+<input type="password" id="loginPass" placeholder="Password">
+
+<button onclick="login()">Login 🔐</button>
+<p style="text-align:center;color:#6a0dad;cursor:pointer" onclick="showRegister()">New User? Register</p>
+</div>
+
+<!-- REGISTER -->
+<div class="container hide" id="registerBox">
+<h2>📝 Registration</h2>
+
+<select id="regType">
+<option>Student</option>
+<option>Faculty</option>
+</select>
+
+<select id="regDept">
+<option value="">Select Department</option>
+<option>Computer</option>
+<option>IT</option>
+<option>Mechanical</option>
+<option>Civil</option>
+<option>Electrical</option>
+</select>
+
+<input id="regName" placeholder="Full Name">
+<input id="regEmail" placeholder="College Email (@college.edu)">
+<input type="password" id="regPass" placeholder="Password">
+
+<button onclick="register()">Register ✅</button>
+<p style="text-align:center;color:#6a0dad;cursor:pointer" onclick="backLogin()">Back to Login</p>
+</div>
+
+<!-- DASHBOARD -->
+<div class="container hide" id="dashBox">
+<h2 id="welcome"></h2>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel" class="adminBox hide">
+<h3>📊 Admin – Department Wise Users</h3>
+<div id="deptData" class="small"></div>
+</div>
+
+<!-- NOTICE POST -->
+<div id="postBox" class="hide">
+<textarea id="noticeText" placeholder="Write Notice..."></textarea>
+<button onclick="addNotice()">Post Notice ➕</button>
+</div>
+
+<div id="noticeBoard"></div>
+<button onclick="logout()">Logout 🚪</button>
+</div>
+
+<script>
+// Notification permission
+if ("Notification" in window && Notification.permission !== "granted") {
+  Notification.requestPermission();
+}
+
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let notices = JSON.parse(localStorage.getItem("notices")) || [];
+let currentUser=null;
+
+/* LIVE NOTIFICATION LISTENER */
+window.addEventListener("storage", function(e){
+  if(e.key === "notices" && currentUser && currentUser.type==="Student"){
+    let newNotices = JSON.parse(e.newValue || "[]");
+    if(Notification.permission==="granted"){
+      new Notification("📢 New Notice Posted",{
+        body:"Please check the notice board"
+      });
+    }
+    notices = newNotices;
+    showNotices();
+  }
+});
+
+function showRegister(){
+  loginBox.classList.add("hide");
+  registerBox.classList.remove("hide");
+}
+function backLogin(){
+  registerBox.classList.add("hide");
+  loginBox.classList.remove("hide");
+}
+
+function register(){
+  if(!regEmail.value.endsWith("@college.edu")){
+    alert("Only college email allowed");
+    return;
+  }
+  if(regDept.value===""){
+    alert("Select department");
+    return;
+  }
+
+  users.push({
+    type:regType.value,
+    name:regName.value,
+    email:regEmail.value,
+    pass:regPass.value,
+    dept:regDept.value
+  });
+  localStorage.setItem("users",JSON.stringify(users));
+
+  regName.value="";
+  regEmail.value="";
+  regPass.value="";
+  regDept.value="";
+  backLogin();
+}
+
+function login(){
+  let type=loginType.value;
+  let email=loginEmail.value;
+  let pass=loginPass.value;
+
+  if(type==="Admin" && email==="admin@college.com" && pass==="admin"){
+    currentUser={type:"Admin",name:"Admin"};
+  }else{
+    currentUser=users.find(u=>u.email===email && u.pass===pass && u.type===type);
+  }
+
+  if(!currentUser){ alert("Invalid Login"); return;}
+
+  loginBox.classList.add("hide");
+  dashBox.classList.remove("hide");
+  welcome.innerText=`Welcome ${currentUser.name} (${currentUser.type})`;
+
+  if(currentUser.type!=="Student") postBox.classList.remove("hide");
+  if(currentUser.type==="Admin") showAdminData();
+
+  showNotices();
+}
+
+function showAdminData(){
+  adminPanel.classList.remove("hide");
+  deptData.innerHTML="";
+
+  [...new Set(users.map(u=>u.dept))].forEach(d=>{
+    deptData.innerHTML+=`<b>${d}</b><br>`;
+    users.filter(u=>u.dept===d).forEach(u=>{
+      deptData.innerHTML+=`
+      <div class="userRow">
+        ${u.type} - ${u.email}
+        <button class="userDel" onclick="deleteUser('${u.email}')">❌</button>
+      </div>`;
+    });
+    deptData.innerHTML+="<br>";
+  });
+}
+
+function deleteUser(email){
+  users=users.filter(u=>u.email!==email);
+  localStorage.setItem("users",JSON.stringify(users));
+  showAdminData();
+}
+
+function addNotice(){
+  notices.push({
+    text:noticeText.value,
+    by:currentUser.type
+  });
+  localStorage.setItem("notices",JSON.stringify(notices));
+  noticeText.value="";
+  showNotices();
+}
+
+function showNotices(){
+  noticeBoard.innerHTML="";
+  notices.forEach(n=>{
+    noticeBoard.innerHTML+=`
+    <div class="notice">
+      <b>${n.by}</b><br>${n.text}
+    </div>`;
+  });
+}
+
+function logout(){ location.reload(); }
+</script>
+
+</body>
+</html>
